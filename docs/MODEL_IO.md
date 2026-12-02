@@ -1,5 +1,21 @@
 # Versioned MLP model format
 
+## Temporary entry collision safety (December 2, 2026)
+
+Atomic saves reject any pre-existing sibling `.tmp` directory entry, including
+dangling symbolic links, before calling the serializer. The earlier `exists`
+check followed links and missed dangling ones: opening the temporary stream
+could create the foreign target and publish the link rather than a regular
+checkpoint. The helper now uses non-following `symlink_status`. Regression
+tests cover both link states through the shared helper and both checkpoint APIs,
+preserve foreign targets/links and the original checkpoint, and verify ordinary
+overwrite and owned-temporary cleanup. Numeric checkpoint formats are unchanged.
+
+This is still a single-writer contract in a trusted directory, not a race-safe
+exclusive-create primitive: another process can change entries between the
+status check and open. No inter-process locking, adversarial-directory guarantee,
+permission hardening or crash-durability guarantee is added.
+
 The header-only `autograd/model_io.hpp` adds dependency-free persistence for the
 numeric `MLP`. It serializes architecture plus parameters—not tape nodes,
 gradients, optimizer state or executable code.

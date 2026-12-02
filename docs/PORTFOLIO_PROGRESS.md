@@ -1,5 +1,35 @@
 # Portfolio continuity
 
+## December 2, 2026 — dangling temporary-link regression
+
+Inspected public main 717ccc7fc45c622729908f9c0bc46b3ca9edbeb8, current
+instructions/files/recent commits and open PRs (none). Persistence and atomic
+saves were already complete, so they were not rebuilt. Original README and
+scalar/MLP/tensor/serialization formats remain unchanged.
+
+New regression failed against the old helper: a dangling checkpoint.tmp link
+was accepted. Its target could be created and the link renamed over the published
+checkpoint. Replace following exists with non-following symlink_status, rejecting
+all pre-existing entries before invoking the writer. Six linked-temporary cases
+exercise direct writer, MLP and classifier APIs with present/absent targets;
+verify unchanged destination/link/foreign bytes, callback isolation, normal
+overwrite, writer-failure cleanup and directory collision. Integrate the new
+test into direct GCC, sanitizers and CMake/CTest. No concurrency or hardened
+hostile-directory claim; the check/open race remains outside the contract.
+
+Before publication run strict full suite, targeted ASan/UBSan, CMake/CTest if
+available, clean committed archive and final diff; record actual results in
+automation continuity. No new model-quality or performance measurements.
+
+November's five-project deadline December 1 has now been missed: 4/5 bounded
+projects complete, softmax CUDA compilation/device correctness/sanitizers and
+measurements still pending actual compatible genuinely free execution. CPU fixes
+do not replace that gate. December conformal showcase accepted December 1 at
+https://blank-2340.github.io/conformal-coverage-lab/ (live interval inference,
+saved Python fits and saved study). No extra December repo. Next inspect current
+VisionTrack-NN continuity for a real unfinished implementation or observed defect;
+do not repeat completed evidence tooling or persistence work for quota.
+
 ## November 10, 2026 — atomic classifier checkpoint saves (Asia/Kolkata)
 
 Source of truth before this session: public `main` at

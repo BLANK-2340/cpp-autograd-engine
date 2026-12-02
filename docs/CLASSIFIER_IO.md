@@ -1,5 +1,9 @@
 # Versioned linear-classifier checkpoints
 
+The shared atomic path helper now rejects pre-existing `.tmp` symbolic links,
+including dangling links, before serialization. See MODEL_IO.md for the tested
+collision fix and the unchanged single-writer/trusted-directory limitations.
+
 `autograd/linear_classifier_io.hpp` persists a dense multiclass linear model as
 numeric dimensions, row-major weights and one bias per class. It is separate
 from the established MLP format and does not serialize tape nodes, gradients,

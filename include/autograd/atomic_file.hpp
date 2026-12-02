@@ -29,11 +29,13 @@ void write_file(const std::filesystem::path& destination,
                 Replacer&& replacer) {
     const std::filesystem::path temporary = temporary_path(destination);
     std::error_code status_error;
-    const bool temporary_exists = std::filesystem::exists(temporary, status_error);
-    if (status_error)
+    // Inspect the directory entry itself. exists(path) follows symlinks and
+    // reports false for dangling links, allowing ofstream to create their target.
+    const auto temporary_status = std::filesystem::symlink_status(temporary, status_error);
+    if (status_error && status_error != std::errc::no_such_file_or_directory)
         throw std::filesystem::filesystem_error(
             "Unable to inspect atomic-save temporary path", temporary, status_error);
-    if (temporary_exists)
+    if (temporary_status.type() != std::filesystem::file_type::not_found)
         throw std::runtime_error("Atomic-save temporary path already exists: " +
                                  temporary.string());
 
