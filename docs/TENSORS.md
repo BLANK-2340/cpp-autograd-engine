@@ -63,5 +63,14 @@ Shapes are limited to eight dimensions and one million elements; these limits do
 not bound total tape nodes created by a long expression. CPU `double` arithmetic
 only; no GPU or tensor-performance result is claimed.
 
+Matrix multiplication checks its output shape against that same element limit
+before allocating output handles or appending graph nodes. Individually legal
+operands can still imply an oversized result, including when the inner dimension
+is zero. Such shape rejection leaves existing tape nodes, values and gradients
+unchanged. Exactly one million output elements and legal empty outputs remain
+supported. This preflight is not an allocation-failure rollback guarantee for
+otherwise valid operations, nor a bound on the scalar work implied by a legal
+matrix product.
+
 This is an original educational implementation. No third-party code or assets
 were incorporated.

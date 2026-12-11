@@ -4,7 +4,6 @@
 
 #include <cmath>
 #include <cstddef>
-#include <limits>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -15,6 +14,7 @@ namespace autograd {
 // owns the graph; a Tensor is only a shaped view over handles and must not
 // outlive its tape.
 class Tensor {
+    friend Tensor matmul(const Tensor& lhs, const Tensor& rhs);
     static constexpr std::size_t kMaxRank = 8;
     static constexpr std::size_t kMaxElements = 1000000;
 
@@ -169,10 +169,11 @@ inline Tensor matmul(const Tensor& lhs, const Tensor& rhs) {
     if (inner != rhs.shape()[0])
         throw std::invalid_argument("Matrix inner dimensions differ");
 
+    // Validate the result with the constructor's exact resource contract before
+    // reserving handles or appending any scalar nodes to the shared tape.
+    const std::size_t output_count = Tensor::checked_numel({rows, columns});
     std::vector<Scalar> result;
-    if (columns != 0 && rows > std::numeric_limits<std::size_t>::max() / columns)
-        throw std::invalid_argument("Matrix output size overflows");
-    result.reserve(rows * columns);
+    result.reserve(output_count);
     for (std::size_t row = 0; row < rows; ++row) {
         for (std::size_t column = 0; column < columns; ++column) {
             Scalar total = lhs.tape().scalar(0.0);

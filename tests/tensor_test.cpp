@@ -145,12 +145,68 @@ void validation_checks() {
     Tensor empty(tape, {0}, {});
     rejects<std::domain_error>([&] { (void)mean(empty); });
 }
+
+void matmul_resource_checks() {
+    using namespace autograd;
+    // Each operand is legal, but their result is just beyond the tensor limit.
+    // A rejected shape must not append even a constant to the shared tape.
+    const auto reject_output = [](std::size_t rows, std::size_t inner,
+                                  std::size_t columns) {
+        Tape tape;
+        Tensor lhs(tape, {rows, inner}, std::vector<double>(rows * inner, 2.0));
+        Tensor rhs(tape, {inner, columns}, std::vector<double>(inner * columns, 3.0));
+        const Scalar sentinel = tape.scalar(7.0);
+        tape.backward(sentinel, 2.0);
+        const auto lhs_values = lhs.values(), rhs_values = rhs.values();
+        const auto lhs_gradients = lhs.gradients(), rhs_gradients = rhs.gradients();
+        rejects([&] { (void)matmul(lhs, rhs); });
+        require(tape.scalar(9.0).id() == sentinel.id() + 1,
+                "Oversized matmul appended nodes before rejecting its output shape");
+        require(lhs.values() == lhs_values && rhs.values() == rhs_values &&
+                    lhs.gradients() == lhs_gradients && rhs.gradients() == rhs_gradients &&
+                    sentinel.value() == 7.0 && sentinel.grad() == 2.0,
+                "Rejected matmul changed existing values or gradients");
+    };
+    reject_output(1001, 0, 1000);
+    reject_output(1000, 1, 1001);
+    reject_output(1000000, 0, 2);
+    reject_output(1000000, 0, 1000000);
+
+    {
+        // The inclusive boundary is still valid and creates exactly one
+        // independent zero constant per output when the inner dimension is zero.
+        Tape tape;
+        Tensor lhs(tape, {1000, 0}, {}), rhs(tape, {0, 1000}, {});
+        const Scalar before = tape.scalar(4.0);
+        const Tensor output = matmul(lhs, rhs);
+        require(output.shape() == std::vector<std::size_t>({1000, 1000}) &&
+                    output.size() == 1000000,
+                "Exactly one million output elements must remain supported");
+        for (std::size_t i = 0; i < output.size(); ++i)
+            require(output[i].value() == 0.0 && output[i].id() == before.id() + 1 + i,
+                    "Zero-inner boundary output has incorrect values or node count");
+        tape.backward(output[output.size() - 1], 3.0);
+        require(output[0].grad() == 0.0 && output[output.size() - 1].grad() == 3.0 &&
+                    before.grad() == 0.0,
+                "Boundary output constants must remain independent");
+    }
+    {
+        Tape tape;
+        Tensor lhs(tape, {1000000, 0}, {}), rhs(tape, {0, 0}, {});
+        const Scalar before = tape.scalar(4.0);
+        const Tensor output = matmul(lhs, rhs);
+        require(output.shape() == std::vector<std::size_t>({1000000, 0}) && output.empty() &&
+                    tape.scalar(5.0).id() == before.id() + 1,
+                "Legal empty output must not add tape nodes");
+    }
+}
 } // namespace
 
 int main() {
     finite_difference_checks();
     primitive_checks();
     validation_checks();
+    matmul_resource_checks();
     std::cout << "PASS: tensor elementwise ops, reductions, matmul, validation, "
-                 "and 16 finite-difference gradients\n";
+                 "output resource boundaries and 16 finite-difference gradients\n";
 }

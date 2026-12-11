@@ -1,5 +1,44 @@
 # Portfolio continuity
 
+## December 11, 2026 — matrix output resource preflight
+
+Started from public main `0aa4db1f5c4da32e591be06d3a436b68aa103946`, with
+no open PRs, a clean tracked worktree and no publications in today's Kolkata
+date across accessible authorized repositories. Scalar, MLP, tensor training,
+persistence and atomic saves were already implemented; none was rebuilt.
+
+A new regression failed against the old matmul: legal operands shaped
+1001-by-0 and 0-by-1000 appended 1,001,000 scalar nodes before the result
+constructor rejected its element count. The late validation could also request
+an enormous allocation for legal empty operands. Reuse the constructor's exact
+shape validator before output reserve or graph construction. Valid arithmetic,
+serialization, original README and all recorded evidence remain unchanged.
+
+Tests cover four rejected result shapes with zero/nonzero inner dimensions,
+including a prospective trillion-element result from empty operands. Scalar IDs
+prove no graph nodes were appended; existing values and gradients are unchanged.
+The inclusive million-element boundary produces independent zero constants with
+correct backward seeds. A legal million-by-zero result stays empty without nodes.
+Existing known products and 16 finite-difference gradients continue to pass.
+
+Strict GCC 14.2 full direct tests/demos and all offline portfolio validators and
+self-tests passed. The full direct ASan/UBSan suite passed with leak detection
+disabled; LeakSanitizer was not exercised under the known process-inspection
+restriction. CMake is absent locally, so no local CMake/CTest pass is claimed.
+Before publication, verify the exact committed archive, final diff, remote head
+and today's count; observe remote CI separately rather than assuming success.
+
+This bounds output elements, not total arithmetic/tape work for legal shapes;
+allocation failure during an otherwise valid operation is not transactional.
+No new model-quality, performance or GPU result. November remains 4/5 complete:
+the December 1 deadline was missed and actual CUDA compile/device numerical and
+sanitizer validation plus subsequent timing remain pending compatible free
+hardware. December's conformal showcase was accepted December 1 and core-checked
+December 10. No additional December repository. Next rotate to current
+VisionTrack-NN continuity and inspect an actual remaining input/installation
+contract or unfinished milestone; fix only a reproducible useful issue. Do not
+repeat completed checkpoint, tensor or evidence audits for quota.
+
 ## December 2, 2026 — dangling temporary-link regression
 
 Inspected public main 717ccc7fc45c622729908f9c0bc46b3ca9edbeb8, current
