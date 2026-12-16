@@ -1,5 +1,49 @@
 # Portfolio continuity
 
+## December 16, 2026 — representable classification mean overflow
+
+Started from public main `4248d855c8cf676d94b9838630c9651da0aecd2f`, no open
+PRs and a clean local tree exactly matching the published tree. The earlier
+causal-attention-lab publication was today's only commit across the accessible
+authorized repositories (1/2 collectively). Existing tensor training,
+persistence and matrix preflight work were complete and were not rebuilt.
+
+Reproduced a numerical defect with two rows `[0, -1e308]`, both targeting class
+1: each row loss and the correct mean are representable near `1e308`, but the
+old implementation accumulated an infinite batch sum before dividing. The new
+regression failed on the old header first. Divide each individual row loss by
+the row count before summation. Preserve the shifted exponential calculation,
+scalar engine, public signatures and target validation. This prevents this
+intermediate batch-sum overflow; it is not an arbitrary-precision or all-finite-
+logit guarantee. Individual row gaps/losses can still overflow; rounding and
+underflow remain possible. Changed operation grouping can affect final bits.
+
+Tests independently use saturated two-class probabilities and known margins
+for 2, 3 and 32 repeated rows, plus a batch mixing zero and large losses. Check
+finite mean values, every analytic input gradient, input nonmutation and
+repeated seeded backward. Existing six finite differences, normalization,
+shift invariance and invalid-domain checks remain in the same executable.
+All nine strict GCC test executables and seven demos passed, as did all offline
+portfolio validators and their corruption self-tests. No model-quality or
+performance study was added and no saved evidence artifact was regenerated.
+The full direct ASan/UBSan suite also passed with leak detection disabled under
+the known process-inspection restriction; no LeakSanitizer result is claimed.
+Publication requires the clean committed-archive check, final diff inspection,
+and a fresh remote-head/count check. Observe remote CI separately. CMake is
+absent locally; no local CMake/CTest result.
+
+Original root README and predelegation files are preserved. Only task-owned
+tensor header/test and tensor/continuity documentation changed. No other
+repository changes in this invocation. CUDA tools and NVIDIA devices remain
+absent here; no CUDA compilation, device correctness, device sanitizers or GPU
+timing. November remains 4/5 bounded complete and its December 1 deadline was
+missed. December's conformal showcase was accepted December 1 and core-checked
+December 10; all three November demos were core-checked December 15. No extra
+December repository. Next inspect current cuda-kernel-lab CPU reduction input
+and numerical boundaries, only fixing an observed useful defect; preserve the
+separate pending GPU acceptance gate. Do not rebuild completed studies or add
+auxiliary work for publication counts. End date remains August 31, 2027.
+
 ## December 11, 2026 — matrix output resource preflight
 
 Started from public main `0aa4db1f5c4da32e591be06d3a436b68aa103946`, with

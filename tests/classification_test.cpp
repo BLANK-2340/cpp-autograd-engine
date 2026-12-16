@@ -135,12 +135,60 @@ void validation_checks() {
     rejects<std::domain_error>([&] { (void)softmax_rows(nonfinite); });
     rejects<std::domain_error>([&] { (void)cross_entropy(nonfinite, {0}); });
 }
+
+void large_batch_mean_checks() {
+    using namespace autograd;
+    // Each row loss is representable. Their unscaled sum is not. At these
+    // margins exp(-margin) rounds to zero, giving known losses and gradients
+    // without reimplementing log-sum-exp as the reference.
+    for (const std::size_t rows : {2U, 3U, 32U}) {
+        Tape tape;
+        std::vector<double> values;
+        std::vector<std::size_t> targets(rows, 1);
+        for (std::size_t row = 0; row < rows; ++row) {
+            values.push_back(0.0);
+            values.push_back(-1e308);
+        }
+        Tensor logits(tape, {rows, 2}, values);
+        const auto before = logits.values();
+        const Scalar loss = cross_entropy(logits, targets);
+        near(loss.value() / 1e308, 1.0,
+             "Representable mean overflowed when row losses were summed", 2e-15);
+        tape.backward(loss);
+        const auto gradients = logits.gradients();
+        for (std::size_t row = 0; row < rows; ++row) {
+            near(gradients[2 * row], 1.0 / static_cast<double>(rows),
+                 "Large mean positive gradient mismatch", 1e-15);
+            near(gradients[2 * row + 1], -1.0 / static_cast<double>(rows),
+                 "Large mean target gradient mismatch", 1e-15);
+        }
+        require(logits.values() == before, "Mean loss mutated logits");
+        tape.backward(loss, 0.25);
+        near(logits[0].grad(), 0.25 / static_cast<double>(rows),
+             "Large mean repeated seeded backward mismatch", 1e-15);
+    }
+
+    Tape tape;
+    Tensor mixed(tape, {4, 2}, {0.0, -1e308, 0.0, -1e308,
+                                0.0, -1e308, 0.0, -1e308});
+    const Scalar mixed_loss = cross_entropy(mixed, {1, 0, 1, 0});
+    near(mixed_loss.value() / 1e308, 0.5,
+         "Mixed zero/large row mean mismatch", 1e-15);
+    tape.backward(mixed_loss);
+    const std::vector<double> expected{0.25, -0.25, 0.0, 0.0,
+                                       0.25, -0.25, 0.0, 0.0};
+    const auto gradients = mixed.gradients();
+    for (std::size_t index = 0; index < expected.size(); ++index)
+        near(gradients[index], expected[index],
+             "Mixed zero/large mean gradient mismatch", 1e-15);
+}
 } // namespace
 
 int main() {
     probability_and_gradient_checks();
     stability_checks();
     validation_checks();
+    large_batch_mean_checks();
     std::cout << "PASS: stable row softmax, sparse cross-entropy, six "
-                 "finite-difference gradients, and validation\n";
+                 "finite-difference gradients, large batch means, and validation\n";
 }

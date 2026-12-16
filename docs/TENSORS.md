@@ -49,9 +49,15 @@ the corresponding per-row gradients.
 
 Softmax and cross-entropy subtract each row's maximum before exponentiation.
 Cross-entropy uses a fused log-sum-exp expression instead of `log(softmax)`, so
-large finite logits do not overflow and very unlikely target classes do not
-become `log(0)`. Non-finite logits and invalid/empty classification domains are
-rejected explicitly.
+large common offsets do not overflow exponentiation and very unlikely target
+classes do not become `log(0)`. Each row loss is divided by the number of rows
+before accumulation: for example, repeating a representable loss of `1e308`
+must return a mean near `1e308`, even when its unscaled batch sum would overflow.
+Tests check this for 2, 3 and 32 rows, mixed zero/large losses, known analytic
+gradients and repeated seeded backward calls. This is not arbitrary-precision
+arithmetic: an individual row gap or loss outside the `double` range can still
+overflow, and small terms can be lost to rounding. Non-finite logits and
+invalid/empty classification domains are rejected explicitly.
 
 ## Contract and limitations
 

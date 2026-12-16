@@ -240,8 +240,9 @@ inline Tensor softmax_rows(const Tensor& logits) {
                                 std::move(probabilities));
 }
 
-// Mean sparse categorical cross-entropy. This fused log-sum-exp form remains
-// finite for extreme finite logits and avoids materializing log(softmax).
+// Mean sparse categorical cross-entropy. Shifted log-sum-exp avoids log(0).
+// Average row losses before accumulation to avoid an overflowing batch sum.
+// Individual row gaps/losses must still be representable in double arithmetic.
 inline Scalar cross_entropy(const Tensor& logits,
                             const std::vector<std::size_t>& targets) {
     require_classification_logits(logits);
@@ -257,6 +258,7 @@ inline Scalar cross_entropy(const Tensor& logits,
     }
 
     Scalar total = logits.tape().scalar(0.0);
+    const Scalar row_count = logits.tape().scalar(static_cast<double>(rows));
     for (std::size_t row = 0; row < rows; ++row) {
         double maximum = logits.at(row, 0).value();
         for (std::size_t column = 1; column < columns; ++column) {
@@ -268,10 +270,11 @@ inline Scalar cross_entropy(const Tensor& logits,
         for (std::size_t column = 0; column < columns; ++column)
             denominator = denominator +
                           autograd::exp(logits.at(row, column) - shift);
-        total = total + autograd::log(denominator) -
-                (logits.at(row, targets[row]) - shift);
+        const Scalar row_loss = autograd::log(denominator) -
+                                (logits.at(row, targets[row]) - shift);
+        total = total + row_loss / row_count;
     }
-    return total / logits.tape().scalar(static_cast<double>(rows));
+    return total;
 }
 
 } // namespace autograd
