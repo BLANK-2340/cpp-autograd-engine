@@ -65,9 +65,11 @@ Tensors are non-owning graph views: their `Tape` must outlive them. Broadcasting
 is limited to the explicit `add_rowwise(matrix, row)` operation; operations do
 not otherwise broadcast, mutate in place, build batched matrix products or support strides.
 Matrix multiplication expands into scalar nodes, favoring clarity over speed.
-Shapes are limited to eight dimensions and one million elements; these limits do
-not bound total tape nodes created by a long expression. CPU `double` arithmetic
-only; no GPU or tensor-performance result is claimed.
+Shapes are limited to eight axes, one million per axis, and one million total
+elements. A zero in any axis makes the tensor empty, regardless of axis order;
+rank and per-axis limits still apply. These limits do not bound total tape nodes
+created by a long expression. CPU `double` arithmetic only; no GPU or
+tensor-performance result is claimed.
 
 Matrix multiplication checks its output shape against that same element limit
 before allocating output handles or appending graph nodes. Individually legal

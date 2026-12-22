@@ -1,5 +1,21 @@
 # Portfolio continuity
 
+## December 22, 2026: empty tensor shapes
+
+The shape validator previously checked every partial product against the
+element cap, so `[0, 2, 1000000]` was accepted but `[2, 1000000, 0]` was not.
+The new regression failed before the fix. Validation now checks rank and
+all axis bounds first, returns zero for any empty shape, and multiplies with
+the existing guarded element cap only when every axis is nonzero.
+
+Tests cover all permutations of a four-axis empty shape through both tensor
+constructors, a rank-eight empty shape with an overflowing mathematical prefix,
+oversized axes on both sides of a zero, nonempty oversize, incorrect value and
+handle counts, and unchanged tape nodes and gradients. The earlier matrix
+output preflight, nonempty tensor arithmetic and saved evidence are unchanged.
+No performance or accelerator result is implied. Run the clean-checkout
+verifier and targeted sanitizers before publishing; record CI after observation.
+
 ## December 16, 2026 — representable classification mean overflow
 
 Started from public main `4248d855c8cf676d94b9838630c9651da0aecd2f`, no open

@@ -35,20 +35,22 @@ class Tensor {
     static std::size_t checked_numel(const std::vector<std::size_t>& shape) {
         if (shape.empty() || shape.size() > kMaxRank)
             throw std::invalid_argument("Tensor rank must be between 1 and 8");
-        std::size_t count = 1;
         bool zero = false;
         for (const std::size_t dimension : shape) {
             if (dimension > kMaxElements)
                 throw std::invalid_argument("Tensor dimension exceeds resource limit");
-            if (dimension == 0) {
-                zero = true;
-            } else if (!zero) {
-                if (count > kMaxElements / dimension)
-                    throw std::invalid_argument("Tensor exceeds element limit");
-                count *= dimension;
-            }
+            zero = zero || dimension == 0;
         }
-        return zero ? 0 : count;
+        // Validate every axis first, then count elements. A zero anywhere
+        // makes the tensor empty regardless of the preceding dimensions.
+        if (zero) return 0;
+        std::size_t count = 1;
+        for (const std::size_t dimension : shape) {
+            if (count > kMaxElements / dimension)
+                throw std::invalid_argument("Tensor exceeds element limit");
+            count *= dimension;
+        }
+        return count;
     }
 
 public:

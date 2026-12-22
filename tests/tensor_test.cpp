@@ -1,5 +1,6 @@
 #include "autograd/tensor.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <limits>
@@ -200,6 +201,39 @@ void matmul_resource_checks() {
                 "Legal empty output must not add tape nodes");
     }
 }
+
+void empty_shape_resource_checks() {
+    using namespace autograd;
+    Tape tape;
+    const Scalar sentinel = tape.scalar(7.0);
+    tape.backward(sentinel, 2.0);
+    std::vector<std::size_t> shape{0, 2, 1000000, 1000000};
+    do {
+        const Tensor values(tape, shape, {});
+        const Tensor handles = Tensor::from_scalars(tape, shape, {});
+        require(values.empty() && values.shape() == shape &&
+                    handles.empty() && handles.shape() == shape,
+                "Zero in any position must make a bounded shape empty");
+    } while (std::next_permutation(shape.begin(), shape.end()));
+
+    // A late zero determines the count without multiplying a prefix that
+    // would overflow even a 64-bit size_t.
+    const Tensor rank_eight(tape, {1000000, 1000000, 1000000, 1000000,
+                                   1000000, 1000000, 1000000, 0}, {});
+    require(rank_eight.rank() == 8 && rank_eight.empty(),
+            "Rank-eight empty tensor should be representable");
+    rejects([&] { Tensor invalid(tape, {0, 1000001}, {}); });
+    rejects([&] { Tensor invalid(tape, {1000001, 0}, {}); });
+    rejects([&] { Tensor invalid(tape, {0, 1, 1, 1, 1, 1, 1, 1, 1}, {}); });
+    rejects([&] { Tensor invalid(tape, {1000000, 2}, {}); });
+    rejects([&] { Tensor invalid(tape, {1000000, 2, 0}, {1.0}); });
+    rejects([&] {
+        (void)Tensor::from_scalars(tape, {1000000, 2, 0}, {sentinel});
+    });
+    require(tape.scalar(9.0).id() == sentinel.id() + 1 &&
+                sentinel.value() == 7.0 && sentinel.grad() == 2.0,
+            "Empty shapes and rejected constructors must not change the tape");
+}
 } // namespace
 
 int main() {
@@ -207,6 +241,7 @@ int main() {
     primitive_checks();
     validation_checks();
     matmul_resource_checks();
+    empty_shape_resource_checks();
     std::cout << "PASS: tensor elementwise ops, reductions, matmul, validation, "
                  "output resource boundaries and 16 finite-difference gradients\n";
 }
