@@ -61,6 +61,16 @@ invalid/empty classification domains are rejected explicitly.
 
 ## Contract and limitations
 
+The generic tensor `mean` first checks whether the ordinary unscaled sum is
+finite. It retains the original sum-then-divide grouping in that case, including
+subnormal inputs. If the sum is nonfinite, it accumulates individually divided
+elements instead, so `[1e308, 1e308]` can return its representable mean `1e308`.
+This extra value-only preflight creates no graph nodes; both paths differentiate
+the same mean. Tests cover large positive/negative/cancelling values, repeated
+handles, seeded backward and subnormal preservation. Floating-point cancellation,
+rounding and underflow remain possible; this is not an accurate-summation,
+all-input or arbitrary-precision guarantee. `sum` itself is unchanged.
+
 Tensors are non-owning graph views: their `Tape` must outlive them. Broadcasting
 is limited to the explicit `add_rowwise(matrix, row)` operation; operations do
 not otherwise broadcast, mutate in place, build batched matrix products or support strides.

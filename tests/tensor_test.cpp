@@ -120,6 +120,48 @@ void primitive_checks() {
             "Zero-inner-dimension product mismatch");
 }
 
+void representable_mean_checks() {
+    using namespace autograd;
+    const auto check = [](const std::vector<double>& values, double expected) {
+        Tape tape;
+        Tensor input(tape, {values.size()}, values);
+        const Scalar output = mean(input);
+        require(std::isfinite(output.value()), "Representable tensor mean overflowed");
+        // Normalize before comparison so the test itself cannot overflow.
+        near(output.value() / 1e308, expected / 1e308,
+             "Analytic large-value mean mismatch", 1e-14);
+        for (const double seed : {1.0, -3.0}) {
+            tape.backward(output, seed);
+            for (const double gradient : input.gradients())
+                near(gradient, seed / static_cast<double>(values.size()),
+                     "Mean gradient mismatch", 1e-14);
+        }
+        require(input.values() == values, "Mean mutated its input");
+    };
+    check({1e308, 1e308}, 1e308);
+    check({-1e308, -1e308}, -1e308);
+    check(std::vector<double>(3, 9e307), 9e307);
+    check(std::vector<double>(32, 1e308), 1e308);
+    check({1e308, 1e308, -1e308, -1e308}, 0.0);
+    check({1e308, 1e308, 0.0, 0.0}, 5e307);
+    check({1e308}, 1e308);
+    // Always scaling first would erase these representable subnormal means.
+    Tape tiny_tape;
+    const double tiny = std::numeric_limits<double>::denorm_min();
+    Tensor tiny_input(tiny_tape, {2}, {tiny, tiny});
+    const Scalar tiny_output = mean(tiny_input);
+    require(tiny_output.value() == tiny, "Subnormal mean was lost");
+    tiny_tape.backward(tiny_output);
+    require(tiny_input.gradients() == std::vector<double>({.5, .5}),
+            "Subnormal mean gradients differ");
+    Tape shared_tape;
+    const Scalar shared = shared_tape.scalar(1e308);
+    const Scalar shared_mean = mean(Tensor::from_scalars(shared_tape, {2}, {shared, shared}));
+    shared_tape.backward(shared_mean);
+    require(shared_mean.value() == 1e308 && shared.grad() == 1.0,
+            "Repeated-handle mean value or accumulated gradient differs");
+}
+
 void validation_checks() {
     using namespace autograd;
     Tape tape, other;
@@ -239,9 +281,11 @@ void empty_shape_resource_checks() {
 int main() {
     finite_difference_checks();
     primitive_checks();
+    representable_mean_checks();
     validation_checks();
     matmul_resource_checks();
     empty_shape_resource_checks();
     std::cout << "PASS: tensor elementwise ops, reductions, matmul, validation, "
-                 "output resource boundaries and 16 finite-difference gradients\n";
+                 "output resource boundaries, representable large/subnormal means "
+                 "and 16 finite-difference gradients\n";
 }

@@ -1,5 +1,40 @@
 # Portfolio continuity
 
+## December 25, 2026: representable generic tensor means
+
+Started from public main 35f6eb120635cf82994cd79579a12c3afa84790c, exact tree
+e23b130cbb48b862b126999d8f20812cdea5a62e, clean source and no open PRs.
+Reproduced the generic reduction overflowing on `[1e308, 1e308]`, although its
+mean is representable. The new regression failed against the old implementation.
+The classification loss already had a separate scaled accumulation fix; this
+change repairs the generic tensor `mean`, not that completed classification work.
+
+Preflight the plain value sum without graph growth. Keep the original arithmetic
+when finite, including subnormal means; otherwise accumulate individually
+divided elements. Always dividing first would incorrectly erase a mean of two
+minimum subnormal values, so that regression is covered too. `sum`, scalar
+operations, formats, training protocols, saved artifacts and original README
+remain unchanged. Only task-owned tensor header/test and documentation changed.
+Tests cover 2/3/32 large values, signs, cancellation, mixed zeros, singleton,
+input preservation, analytic gradients with repeated seeds, shared handles and
+subnormal values. Existing finite differences and training checks remain.
+
+Before publication require the full strict suite/demos, offline validators,
+targeted ASan/UBSan, clean committed archive, final diff and remote head/count
+checks. Observe remote CI separately. CMake is absent locally; no local CTest
+claim. LeakSanitizer remains unavailable under the process-inspection restriction.
+The fallback changes grouping and graph size for nonfinite sums. Rounding,
+cancellation and underflow remain possible; no accuracy/performance guarantee.
+
+No earlier commits were found today across accessible authorized repositories.
+At most one tested publication this invocation. December monthly showcase is
+complete; November remains 4/5 and its December1 deadline was missed. No CUDA
+tools or device surfaced here: actual compilation, device correctness,
+memcheck/racecheck/synccheck and timings remain pending genuine free hardware.
+Next maintain observed substantive issues, not quota churn; January scorer,
+oracle, study and demo remain planned only until January1. No new December repo.
+Final end remains August31,2027.
+
 ## December 22, 2026: empty tensor shapes
 
 The shape validator previously checked every partial product against the

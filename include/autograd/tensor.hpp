@@ -196,7 +196,18 @@ inline Scalar sum(const Tensor& input) {
 
 inline Scalar mean(const Tensor& input) {
     if (input.empty()) throw std::domain_error("Mean requires a non-empty tensor");
-    return sum(input) / input.tape().scalar(static_cast<double>(input.size()));
+    // Keep the original grouping for finite sums, including subnormal values.
+    // A representable mean need not have a representable unscaled sum.
+    double unscaled = 0.0;
+    for (std::size_t index = 0; index < input.size(); ++index)
+        unscaled += input[index].value();
+    if (std::isfinite(unscaled))
+        return sum(input) / input.tape().scalar(static_cast<double>(input.size()));
+    const Scalar count = input.tape().scalar(static_cast<double>(input.size()));
+    Scalar total = input.tape().scalar(0.0);
+    for (std::size_t index = 0; index < input.size(); ++index)
+        total = total + input[index] / count;
+    return total;
 }
 
 inline void require_classification_logits(const Tensor& logits) {
