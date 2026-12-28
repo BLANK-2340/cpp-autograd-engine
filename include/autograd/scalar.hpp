@@ -81,8 +81,13 @@ inline Scalar operator*(Scalar a, Scalar b) {
 inline Scalar operator/(Scalar a, Scalar b) {
     a.tape().require(b);
     if (b.value() == 0.0) throw std::domain_error("Division by zero");
-    return a.tape().binary(a, b, a.value() / b.value(),
-                           1.0 / b.value(), -a.value() / (b.value() * b.value()));
+    const double quotient = a.value() / b.value();
+    const double square = b.value() * b.value();
+    // Retain ordinary arithmetic, but avoid an unrepresentable intermediate
+    // square when the quotient and denominator derivative are representable.
+    const double db = std::isfinite(square) && square != 0.0
+                          ? -a.value() / square : -quotient / b.value();
+    return a.tape().binary(a, b, quotient, 1.0 / b.value(), db);
 }
 inline Scalar operator-(Scalar a) { return a.tape().unary(a, -a.value(), -1.0); }
 inline Scalar tanh(Scalar a) {

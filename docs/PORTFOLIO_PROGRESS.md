@@ -1,5 +1,33 @@
 # Portfolio continuity
 
+## December 28, 2026: division derivative intermediates
+
+Reviewed public main d75ad156cc62893b8938de861d3f3d3e830c6657,
+exact local/remote tree fe6b9f29233fbfa33c412aaca39bb55fea65e11d,
+current files/provenance, recent commits and open PRs (none). Persistence,
+training and tensor mean work are complete, not rebuilt. Today's earlier vision
+fix is the only publication before this session (1/2 collectively).
+
+New scalar regressions failed against the old division derivative: computing
+`-a/(b*b)` loses a representable derivative when the square overflows or
+underflows to zero. Keep the ordinary formula for finite nonzero squares;
+otherwise use `-(a/b)/b`, reusing the forward quotient. Division-by-zero and
+cross-tape guards remain. Tests normalize tiny gradients before comparison and
+cover signed denominators of magnitude 1e200/1e-200, four ratios including zero,
+two backward seeds, input nonmutation, independent relative-coordinate finite
+differences and shared-handle cancellation. This is not an all-input numerical
+guarantee: quotient/derivative overflow, underflow and rounding remain possible.
+No public API, model format, training protocol or saved evidence changes.
+
+Require strict full tests/demos, offline artifact validators, clean committed
+archive, scalar ASan/UBSan, final diff and exact remote tree verification before
+claiming completion; observe CI separately. CMake/LeakSanitizer not validated
+locally. No new model-quality, UI or GPU result. December showcase complete;
+November remains 4/5 after the missed December1 deadline, with actual free CUDA
+compile/device correctness/memcheck/racecheck/synccheck/timing pending. January
+project remains plan only until January1. Next fix only observed useful issues,
+then build January's independent registration scorer/oracle, study and demo.
+
 ## December 25, 2026: representable generic tensor means
 
 Started from public main 35f6eb120635cf82994cd79579a12c3afa84790c, exact tree

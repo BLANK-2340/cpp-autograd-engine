@@ -7,8 +7,43 @@ void near(double got, double expected, const std::string& name) {
         throw std::runtime_error(name + " gradient mismatch");
 }
 
+void extreme_division_checks() {
+    using namespace autograd;
+    // Compare normalized derivatives: the ordinary absolute tolerance would
+    // incorrectly accept zero in place of a tiny nonzero derivative.
+    for (const double denominator : {1e200, -1e200, 1e-200, -1e-200}) {
+        for (const double ratio : {0.0, -2.0, 0.5, 1.0}) {
+            Tape tape;
+            const double numerator = ratio * denominator;
+            const Scalar a = tape.scalar(numerator), b = tape.scalar(denominator);
+            const Scalar quotient = a / b;
+            near(quotient.value(), ratio, "extreme division value");
+            for (const double seed : {1.0, -3.0}) {
+                tape.backward(quotient, seed);
+                near(a.grad() * denominator, seed, "scaled numerator derivative");
+                near(b.grad() * denominator, -seed * ratio, "scaled denominator derivative");
+            }
+            // Independent relative-coordinate finite differences do not
+            // square the extreme denominator or subtract tiny gradients.
+            const double h = 1e-5;
+            const double numeric = (numerator / (denominator * (1+h)) -
+                                    numerator / (denominator * (1-h))) / (2*h);
+            tape.backward(quotient);
+            near(b.grad() * denominator, numeric, "relative finite difference");
+            if (a.value() != numerator || b.value() != denominator)
+                throw std::runtime_error("Division mutated inputs");
+        }
+        Tape tape;
+        const Scalar shared = tape.scalar(denominator);
+        const Scalar identity = shared / shared;
+        tape.backward(identity);
+        near(shared.grad(), 0.0, "shared quotient cancellation");
+    }
+}
+
 int main() {
     using namespace autograd;
+    extreme_division_checks();
     Tape t;
     auto x = t.scalar(0.7), y = t.scalar(1.3);
     auto f = log(exp(tanh(x * y + x / y - y)));
@@ -45,6 +80,6 @@ int main() {
     for (int i = 0; i < 100000; ++i) chain = chain + zero;
     t.backward(chain);
     near(x.grad(), 1, "deep graph");
-    std::cout << "PASS: finite differences, shared paths, reset, seed, disconnected nodes,\n"
+    std::cout << "PASS: extreme division derivatives, finite differences, shared paths, reset, seed, disconnected nodes,\n"
                  "negation, ReLU boundaries, domain guards, tape isolation, 100000-node chain\n";
 }
